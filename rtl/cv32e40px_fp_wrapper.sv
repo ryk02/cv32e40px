@@ -21,6 +21,8 @@ module cv32e40px_fp_wrapper
     input logic clk_i,
     input logic rst_ni,
 
+    input logic [31:0] hart_id_i,
+
     // APU Side: Master port
     input  logic apu_req_i,
     output logic apu_gnt_o,
@@ -62,32 +64,35 @@ module cv32e40px_fp_wrapper
   // FPU Config
   // -----------
   // Features (enabled formats, vectors etc.)
-  localparam fpnew_pkg::fpu_features_t FPU_FEATURES = '{
-      Width: C_FLEN,
-      EnableVectors: C_XFVEC,
-      EnableNanBox: 1'b0,
-      FpFmtMask: {
-    C_RVF, C_RVD, C_XF16, C_XF8, C_XF16ALT
-  }, IntFmtMask: {
-    C_XFVEC && C_XF8, C_XFVEC && (C_XF16 || C_XF16ALT), 1'b1, 1'b0
-  }};
+  localparam fpnew_pkg::fpu_features_t FPU_FEATURES = fpnew_pkg::RV32F;
+  //localparam fpnew_pkg::fpu_features_t FPU_FEATURES = '{
+  //    Width: C_FLEN,
+  //    EnableVectors: C_XFVEC,
+  //    EnableNanBox: 1'b0,
+  //    FpFmtMask: {
+  //  C_RVF, C_RVD, C_XF16, C_XF8, C_XF16ALT
+  //}, IntFmtMask: {
+  //  C_XFVEC && C_XF8, C_XFVEC && (C_XF16 || C_XF16ALT), 1'b1, 1'b0
+  //}};
 
   // Implementation (number of registers etc)
   localparam fpnew_pkg::fpu_implementation_t FPU_IMPLEMENTATION = '{
       PipeRegs: '{  // FP32, FP64, FP16, FP8, FP16alt
       '{
-          FPU_ADDMUL_LAT, C_LAT_FP64, C_LAT_FP16, C_LAT_FP8, C_LAT_FP16ALT
+          FPU_ADDMUL_LAT, C_LAT_FP64, C_LAT_FP16, C_LAT_FP8, C_LAT_FP16ALT, 1'b1
       },  // ADDMUL
-      '{default: C_LAT_DIVSQRT},  // DIVSQRT
+      '{default: C_LAT_DIVSQRT},   // DIVSQRT
       '{default: FPU_OTHERS_LAT},  // NONCOMP
-      '{default: FPU_OTHERS_LAT}
-  },  // CONV
+      '{default: FPU_OTHERS_LAT},  // CONV
+      '{default: '0}               // DOTP?
+  },
   UnitTypes: '{
       '{default: fpnew_pkg::MERGED},  // ADDMUL
       '{default: fpnew_pkg::MERGED},  // DIVSQRT
       '{default: fpnew_pkg::PARALLEL},  // NONCOMP
-      '{default: fpnew_pkg::MERGED}
-  },  // CONV
+      '{default: fpnew_pkg::MERGED},    // CONV
+      '{default: fpnew_pkg::DISABLED}  // DOTP
+  },
   PipeConfig: fpnew_pkg::AFTER};
 
   //---------------
@@ -102,6 +107,7 @@ module cv32e40px_fp_wrapper
   ) i_fpnew_bulk (
       .clk_i         (clk_i),
       .rst_ni        (rst_ni),
+      .hart_id_i     (hart_id_i),
       .operands_i    (apu_operands_i),
       .rnd_mode_i    (fpnew_pkg::roundmode_e'(fp_rnd_mode)),
       .op_i          (fpnew_pkg::operation_e'(fpu_op)),
