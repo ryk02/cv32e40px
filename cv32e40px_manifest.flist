@@ -64,8 +64,8 @@ ${DESIGN_RTL_DIR}/cv32e40px_obi_interface.sv
 ${DESIGN_RTL_DIR}/cv32e40px_prefetch_controller.sv
 ${DESIGN_RTL_DIR}/cv32e40px_sleep_unit.sv
 ${DESIGN_RTL_DIR}/cv32e40px_core.sv
-${DESIGN_RTL_DIR}/obi_atop_resolver.sv
-${DESIGN_RTL_DIR}/zalrsc_conflict_agent.sv
+${DESIGN_RTL_DIR}/cv32e40px_obi_atop_resolver.sv
+${DESIGN_RTL_DIR}/cv32e40px_zalrsc_conflict_agent.sv
 
 ${DESIGN_RTL_DIR}/cv32e40px_top.sv
 

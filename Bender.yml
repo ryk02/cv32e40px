@@ -23,6 +23,7 @@ dependencies:
 sources:
   include_dirs:
     - rtl/include
+    - rtl/include/obi
     - bhv
     - bhv/include
   files:
@@ -30,6 +31,7 @@ sources:
     - rtl/include/cv32e40px_fpu_pkg.sv
     - rtl/include/cv32e40px_apu_core_pkg.sv
     - rtl/include/cv32e40px_pkg.sv
+    - rtl/include/obi_pkg.sv
     - rtl/cv32e40px_alu.sv
     - rtl/cv32e40px_alu_div.sv
     - rtl/cv32e40px_aligner.sv
@@ -55,7 +57,11 @@ sources:
     - rtl/cv32e40px_fifo.sv
     - rtl/cv32e40px_fp_wrapper.sv
     - rtl/cv32e40px_x_disp.sv
+    - rtl/cv32e40px_obi_atop_resolver.sv
+    - rtl/cv32e40px_zalrsc_conflict_agent.sv
     - rtl/cv32e40px_top.sv
+    - rtl/cv32e40px_top_zalrsc.sv
+    - rtl/cv32e40px_top_zalrsc_conflict.sv
     - target: asic
       files:
         - rtl/cv32e40px_register_file_latch.sv
