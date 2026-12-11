@@ -938,6 +938,40 @@ module cv32e40px_controller import cv32e40px_pkg::*;
                       halt_if_o     = 1'b1;
                     end
 
+                    amo_insn_i: begin
+                      // RMW (Read-Modify-Write) cycle starts by waiting for load
+                      halt_if_o = 1'b1;
+                      halt_id_o = 1'b0;
+                      if (~id_ready_i) begin
+                        ctrl_fsm_ns = DECODE_HWLOOP;
+                      end else begin
+                        ctrl_fsm_ns = AMO_READ_WAIT;
+                        if (hwlp_end0_eq_pc && !hwlp_counter0_eq_0) begin
+                          hwlp_dec_cnt_o[0] = 1'b1;
+                        end
+                        if (hwlp_end1_eq_pc && !hwlp_counter1_eq_0) begin
+                          hwlp_dec_cnt_o[1] = 1'b1;
+                        end
+                      end
+                    end
+
+                    lr_insn_i | sc_insn_i: begin
+                      // Single-phase atomic transaction: check alignment in EX before granting
+                      halt_if_o = 1'b1;
+                      halt_id_o = 1'b0;
+                      if (~id_ready_i) begin
+                        ctrl_fsm_ns = DECODE_HWLOOP;
+                      end else begin
+                        ctrl_fsm_ns = LR_SC_WAIT;
+                        if (hwlp_end0_eq_pc && !hwlp_counter0_eq_0) begin
+                          hwlp_dec_cnt_o[0] = 1'b1;
+                        end
+                        if (hwlp_end1_eq_pc && !hwlp_counter1_eq_0) begin
+                          hwlp_dec_cnt_o[1] = 1'b1;
+                        end
+                      end
+                    end
+
                     default: begin
 
                        // we can be at the end of HWloop due to a return from interrupt or ecall or ebreak or exceptions
