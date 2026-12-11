@@ -416,9 +416,9 @@ module cv32e40px_load_store_unit #(
   // For last phase of misaligned transfer the address needs to be word aligned (as LSB of data_be will be set)
   assign trans_addr = amo_write_phase_i ? amo_addr_q : (data_misaligned_ex_i ? {data_addr_int[31:2], 2'b00} : data_addr_int);
   assign trans_we = amo_write_phase_i ? 1'b1 : data_we_ex_i;
-  assign trans_be = amo_write_phase_i ? amo_data_be       : data_be;
+  assign trans_be = amo_write_phase_i ? amo_data_be : data_be;
   assign trans_wdata = amo_write_phase_i ? amo_wdata_aligned : data_wdata;
-  assign trans_atop = data_atop_ex_i;
+  assign trans_atop = amo_insn_i ? (amo_write_phase_i ? 6'b100011 : 6'b100010) : data_atop_ex_i;  // AMO read --> LR, AMO write --> SC
 
   // Transaction request generation
   generate
