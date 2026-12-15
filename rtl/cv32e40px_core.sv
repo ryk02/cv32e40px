@@ -408,6 +408,8 @@ module cv32e40px_core
   logic amo_write_phase_ex;  // 1'b1 when in AMO's second cycle (ALU ex + store)
   logic [31:0] amo_wdata_ex; // will exit from the EX-stage, also goes into LSU
   logic amo_load_done;
+
+  logic amo_sc_fail;
   // signals for RV32A AMO & LR/SC instructions
   logic amo_insn_dec;          // connects ID stage's (decoder's) output to LSU's input
   logic lr_insn_dec;           // connects ID stage's (decoder's) output to LSU's input
@@ -844,6 +846,7 @@ module cv32e40px_core
 
       // RV32A AMO
       .amo_load_done_i  (amo_load_done),
+      .amo_sc_fail_i    (amo_sc_fail),
       .amo_write_phase_o(amo_write_phase_ex), // will pilot mux in EX and LSU
 
       // RV32A Zawrs
@@ -851,6 +854,7 @@ module cv32e40px_core
   );
 
   assign amo_load_done = data_rvalid_i;  // valid data read from memory
+  assign amo_sc_fail   = (data_rdata_i != 32'b0); // OBI SC returns 0 on success, != 0 on failure
 
   /////////////////////////////////////////////////////
   //   _______  __  ____ _____  _    ____ _____      //

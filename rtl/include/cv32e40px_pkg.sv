@@ -200,6 +200,7 @@ package cv32e40px_pkg;
     DECODE_HWLOOP,
     AMO_READ_WAIT, // RV32A, stall while waiting for rdata from memory
     AMO_EXE_WRITE, // RV32A, ALU execution and writing in memory
+    AMO_WRITE_WAIT, // RV32A, checking SC or AMO write successful outcome and retry if not
     LR_SC_WAIT     // RV32A, checking for address-misalignment during LR or SC
   } ctrl_state_e;
 

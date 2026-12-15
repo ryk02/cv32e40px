@@ -227,6 +227,7 @@ module cv32e40px_id_stage
     output logic data_misaligned_ex_o,
 
     input  logic       amo_load_done_i,    // RV32A AMO feedback from LSU: load completed
+    input  logic       amo_sc_fail_i,      // RV32A AMO/SC feedback from obi_atop_resolver: 1'b1 when a SC fails
     output logic       amo_write_phase_o,  // towards LSU/EX: activates second cycle (write)
 
     output logic amo_insn_o,  // signals AMO instruction to LSU
@@ -564,6 +565,8 @@ module cv32e40px_id_stage
 
   logic atomic_misaligned_end;      // connects controller and LSU to avoid data requests
   assign atomic_misaligned_end_o = atomic_misaligned_end;
+
+  logic amo_read_retry;             // from controller, restores ID_EX_PIPE_REGISTERS
 
   // RV32A Zawrs: decoder <--> controller
   logic wrs_nto_insn_dec;
@@ -1458,6 +1461,9 @@ module cv32e40px_id_stage
       .amo_write_phase_o      (amo_write_phase_o),      // towards core/LSU
       .atomic_misaligned_end_o(atomic_misaligned_end),  // towards core/LSU
 
+      .amo_sc_fail_i(amo_sc_fail_i),
+      .amo_read_retry_o(amo_read_retry),
+
       // from IF/ID pipeline
       .instr_valid_i(instr_valid_i),
 
@@ -1919,6 +1925,11 @@ module cv32e40px_id_stage
         end
 
         branch_in_ex_o <= ctrl_transfer_insn_in_id == BRANCH_COND;
+      end else if (amo_read_retry) begin
+        // SC failed in AMO_WRITE_WAIT: re-issue Load request and re-enable rd writeback
+        data_req_ex_o   <= 1'b1;
+        data_we_ex_o    <= 1'b0;
+        regfile_we_ex_o <= 1'b1;
       end else if (ex_ready_i || atomic_misaligned_end) begin
         // EX stage is ready but we don't have a new instruction for it,
         // so we set all write enables to 0, but unstall the pipe

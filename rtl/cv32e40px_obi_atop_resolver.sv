@@ -273,6 +273,15 @@ module obi_atop_resolver
 
       reservation_d = reservation_q;
       sc_successful_or_lr_d = 1'b0;
+
+      // combinational pre-computation of SC outcome (independent from gnt)
+      // keeps mgr_port_req_o.a.we (and so HCI wen) stable far all the stall's duration
+      if (sbr_port_req_i.req && reservation_q.valid && is_sc &&
+          (reservation_q.requester == unique_requester_id)) begin
+        sc_successful_or_lr_d = (reservation_q.addr[SbrPortObiCfg.AddrWidth-1:2] ==
+                                 sbr_port_req_i.a.addr[SbrPortObiCfg.AddrWidth-1:2]);
+      end
+
       // new valid transaction
       if (sbr_port_req_i.req && sbr_port_rsp_o.gnt) begin
         // acquisition of reservation (explicit LR or Zaamo load with LRSC_ONLY=1)

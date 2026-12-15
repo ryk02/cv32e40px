@@ -218,8 +218,10 @@ module cv32e40px_controller import cv32e40px_pkg::*;
   input  logic        lr_insn_i,               // from decoder: LR instruction decoded in ID
   input  logic        sc_insn_i,               // from decoder: SC instruction decoded in ID
   input  logic        amo_load_done_i,         // from LSU: rdata ready
+  input  logic        amo_sc_fail_i,           // from core: 1'b1 if SC response data_rdata_i != 0
   output logic        amo_write_phase_o,       // towards LSU/EX: start second cycle (ALU ex + store)
   output logic        atomic_misaligned_end_o, // towards LSU: deasserts data_misaligned_o when exception is generated
+  output logic        amo_read_retry_o,        // towards ID/EX pipe: retry read request (LR) on SC failure
 
   // RV32A Zawrs
   input  logic        rsv_valid_i              // = 1'b1 if reservation is valid
@@ -407,7 +409,8 @@ module cv32e40px_controller import cv32e40px_pkg::*;
     x_branch_or_async_taken_o = 1'b0;
     x_control_illegal_reset_o = 1'b0;
     
-    amo_write_phase_o = 1'b0;  // RV32A AMO instructions
+    amo_write_phase_o = 1'b0;  // RV32A AMO write in memory (SC)
+    amo_read_retry_o  = 1'b0;  // RV32A AMO retry on SC failure
 
     atomic_misaligned_n = atomic_misaligned_q;  // misalignement during AMO or LR/SC instr
     lr_misaligned_n = lr_misaligned_q;          // 1'b1 if misalignment was caused by LR (vs SC/AMO)
@@ -1478,9 +1481,35 @@ module cv32e40px_controller import cv32e40px_pkg::*;
 
         // waiting for LSU to accept the asynchronous Store (not ex_valid_i, in AMO the pipeline flow is not followed)
         if (lsu_ready_ex_i) begin
-          ctrl_fsm_ns = DECODE; // atomic cycle completed, unstalls pipeline
+          ctrl_fsm_ns = AMO_WRITE_WAIT; // wait for SC success/failure
         end else begin
           ctrl_fsm_ns = AMO_EXE_WRITE;
+        end
+      end
+
+      AMO_WRITE_WAIT:
+      begin
+        is_decoding_o = 1'b0;
+
+        // keep upper pipeline stalled while waiting for SC response
+        halt_if_o   = 1'b1;
+        halt_id_o   = 1'b1;
+
+        // deassert write phase so LSU does not issue a duplicate store
+        amo_write_phase_o = 1'b0;
+
+        // amo_load_done_i is wired to data_rvalid_i
+        if (amo_load_done_i) begin
+          if (amo_sc_fail_i) begin
+            // SC failed (reservation lost): re-arm read in ID/EX and restart RMW
+            amo_read_retry_o = 1'b1;
+            ctrl_fsm_ns      = AMO_READ_WAIT;
+          end else begin
+            // SC succeeded: atomic RMW completed
+            ctrl_fsm_ns = DECODE;
+          end
+        end else begin
+          ctrl_fsm_ns = AMO_WRITE_WAIT;
         end
       end
 
