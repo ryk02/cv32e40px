@@ -38,16 +38,16 @@ module conflict_agent
     input  logic [31:0] snoop_addr_i,
     input  logic [ 5:0] snoop_atop_i,
 
-    // OBI Manager port towards 2-to-1 arbiter (agent's ID = 1'b1)
-    output logic        obi_req_o,
-    input  logic        obi_gnt_i,
-    output logic [31:0] obi_addr_o,
-    output logic        obi_we_o,
-    output logic [ 3:0] obi_be_o,
-    output logic [31:0] obi_wdata_o,
-    output logic [ 5:0] obi_atop_o,
-    input  logic        obi_rvalid_i,
-    input  logic [31:0] obi_rdata_i,
+    // OBI Manager port towards 2-to-1 arbiter (agent's ID = '1)
+    output logic               obi_req_o,
+    input  logic               obi_gnt_i,
+    output logic [31:0]        obi_addr_o,
+    output logic               obi_we_o,
+    output logic [ 3:0]        obi_be_o,
+    output logic [31:0]        obi_wdata_o,
+    output logic [ 5:0]        obi_atop_o,
+    input  logic               obi_rvalid_i,
+    input  logic [31:0]        obi_rdata_i,
     output logic [IdWidth-1:0] obi_aid_o
 );
 

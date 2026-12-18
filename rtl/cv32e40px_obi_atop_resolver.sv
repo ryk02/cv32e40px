@@ -50,24 +50,9 @@ module obi_atop_resolver
     output mgr_port_obi_req_t mgr_port_req_o,
     input  mgr_port_obi_rsp_t mgr_port_rsp_i,
 
-    input logic [SbrPortObiCfg.IdWidth-1:0] core_aid_i,
-
-    // TODO: this signal cannot be incorporated in the OBI bus, check its routing upon system integration (i.e. MAGIA)
-    output logic rsv_valid_o  // Zawrs: must flag to core the reservation status
-
-    /*
-    ----- DESIGN NOTE -----
-    The following flag is 1'b1 for 1 clock cycle when a sc.w instruction has a successful outcome
-    (i.e. meets its reservation correctly). This flag might be useful to implement a retry-mechanism in case
-    an AMO/LR/SC instruction fails for some reason. The eventual implementation of said retry-mechanism
-    should be done in software: the hardware implementation of AMO/LR/SC instructions in the core
-    CV32E40PX is considered completed as it is now (30/11/2026).
-    Refer to the official RISC-V standard for the A extension for more info and details:
-    https://docs.riscv.org/reference/isa/v20260120/unpriv/a-st-ext.html
-    -----------------------
-    */
-
-    // output logic              sc_success_o
+    // TODO: this signals cannot be incorporated in the OBI bus, check its routing upon system integration (i.e. MAGIA)
+    input logic [SbrPortObiCfg.IdWidth-1:0] core_aid_i,  // needed for Zawrs only, not Zaamo & Zalrsc
+    output logic rsv_valid_o                             // Zawrs: must flag to core the reservation status
 );
 
   if (!SbrPortObiCfg.OptionalCfg.UseAtop) $fatal(1, "Atomics require atop to be enabled");
@@ -318,13 +303,6 @@ module obi_atop_resolver
     assign sc_successful_or_lr_d = 1'b0;
     assign rsv_valid_o           = 1'b0;
   end
-
-  // logic sc_success_d, sc_success_q;
-
-  // assign sc_success_d = LrScEnable && is_sc && sc_successful_or_lr_d;
-  // `FF(sc_success_q, sc_success_d, 1'b0) // implicit: clk_i, rst_ni
-
-  // assign sc_success_o = sc_success_q;
 
   // ----------------
   // Atomics
