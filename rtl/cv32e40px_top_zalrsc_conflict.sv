@@ -49,7 +49,9 @@ module cv32e40px_top
     parameter FPU_OTHERS_LAT = 0,  // Floating-Point COMParison/CONVersion computing lanes pipeline registers number
     parameter ZFINX = 0,  // Float-in-General Purpose registers
     parameter NUM_MHPMCOUNTERS = 1,
-    parameter A_EXTENSION = 1  // RV32A extension (AMO instructions)
+    parameter A_EXTENSION = 1,  // RV32A extension (AMO instructions)
+    parameter int unsigned              OBI_ID_WIDTH = 5,  // more than actually needed here (only core & agent)
+    parameter logic [OBI_ID_WIDTH-1:0]  AGENT_AID    = '1
 ) (
     // Clock and Reset
     input logic clk_i,
@@ -82,6 +84,8 @@ module cv32e40px_top
     output logic [31:0] data_wdata_o,
     input  logic [31:0] data_rdata_i,
     output logic [ 5:0] data_atop_o,
+    // this top output should not be needed, put here just in case as a reminder:
+    // output logic [OBI_ID_WIDTH-1:0] data_aid_o,
 
     // CORE-V-XIF
     // Compressed interface
@@ -150,15 +154,16 @@ module cv32e40px_top
   logic apu_clk_en, apu_clk;
 
   // connection between core & arbiter
-  logic        data_req_core;
-  logic        data_gnt_core;
-  logic        data_rvalid_core;
-  logic        data_we_core;
-  logic [ 3:0] data_be_core;
-  logic [31:0] data_addr_core;
-  logic [31:0] data_wdata_core;
-  logic [31:0] data_rdata_core;
-  logic [ 5:0] data_atop_core;
+  logic                    data_req_core;
+  logic                    data_gnt_core;
+  logic                    data_rvalid_core;
+  logic                    data_we_core;
+  logic [ 3:0]             data_be_core;
+  logic [31:0]             data_addr_core;
+  logic [31:0]             data_wdata_core;
+  logic [31:0]             data_rdata_core;
+  logic [ 5:0]             data_atop_core;
+  logic [OBI_ID_WIDTH-1:0] data_aid_core;
 
   // direct connection between core and obi_atop_resolver (NOT part of the OBI bus)
   logic        rsv_valid;
@@ -175,7 +180,8 @@ module cv32e40px_top
       .FPU_OTHERS_LAT  (FPU_OTHERS_LAT),
       .ZFINX           (ZFINX),
       .NUM_MHPMCOUNTERS(NUM_MHPMCOUNTERS),
-      .A_EXTENSION     (A_EXTENSION)
+      .A_EXTENSION     (A_EXTENSION),
+      .OBI_ID_WIDTH    (OBI_ID_WIDTH)
   ) core_i (
       .clk_i (clk_i),
       .rst_ni(rst_ni),
@@ -205,6 +211,7 @@ module cv32e40px_top
       .data_wdata_o (data_wdata_core),
       .data_rdata_i (data_rdata_core),
       .data_atop_o  (data_atop_core),
+      .data_aid_o   (data_aid_core),
 
       // Zawrs: directly connected to obi_atop_resolver, NOT part of the OBI bus
       .rsv_valid_i  (rsv_valid),
@@ -272,7 +279,7 @@ module cv32e40px_top
       CombGnt:     1'b0,
       AddrWidth:   32,
       DataWidth:   32,
-      IdWidth:     1,    // at least 1 bit to avoid vectors with width 0 in stream_fifo
+      IdWidth:     OBI_ID_WIDTH, // at least 1 bit to avoid vectors with width 0 in stream_fifo
       Integrity:   1'b0,
       BeFull:      1'b0,
       OptionalCfg: '{
@@ -294,7 +301,7 @@ module cv32e40px_top
       CombGnt:     1'b0,
       AddrWidth:   32,
       DataWidth:   32,
-      IdWidth:     1,
+      IdWidth:     OBI_ID_WIDTH,
       Integrity:   1'b0,
       BeFull:      1'b0,
       OptionalCfg: '{
@@ -384,17 +391,21 @@ module cv32e40px_top
   // -------------------------------------------------------------------------
   // Instanciate the conflict_agent (aid = 1'b1)
   // -------------------------------------------------------------------------
-  logic        tb_obi_req;
-  logic        tb_obi_gnt;
-  logic [31:0] tb_obi_addr;
-  logic        tb_obi_we;
-  logic [ 3:0] tb_obi_be;
-  logic [31:0] tb_obi_wdata;
-  logic [ 5:0] tb_obi_atop;
-  logic        tb_obi_rvalid;
-  logic [31:0] tb_obi_rdata;
+  logic                    tb_obi_req;
+  logic                    tb_obi_gnt;
+  logic [31:0]             tb_obi_addr;
+  logic                    tb_obi_we;
+  logic [ 3:0]             tb_obi_be;
+  logic [31:0]             tb_obi_wdata;
+  logic [ 5:0]             tb_obi_atop;
+  logic                    tb_obi_rvalid;
+  logic [31:0]             tb_obi_rdata;
+  logic [OBI_ID_WIDTH-1:0] tb_obi_aid;
 
-  conflict_agent conflict_agent_i (
+  conflict_agent #(
+    .IdWidth (OBI_ID_WIDTH),
+    .AgentAid(AGENT_AID)
+  ) conflict_agent_i (
       .clk_i          (clk_i),
       .rst_ni         (rst_ni),
       .mode_i         (tb_mode_q),
@@ -422,7 +433,8 @@ module cv32e40px_top
       .obi_wdata_o    (tb_obi_wdata),
       .obi_atop_o     (tb_obi_atop),
       .obi_rvalid_i   (tb_obi_rvalid),
-      .obi_rdata_i    (tb_obi_rdata)
+      .obi_rdata_i    (tb_obi_rdata),
+      .obi_aid_o      (tb_obi_aid)
   );
 
   // -------------------------------------------------------------------------
@@ -432,7 +444,8 @@ module cv32e40px_top
   logic core_bus_gnt;
   logic arb_lock_q, arb_locked_sel_q;
   logic arb_sel; // 1'b0 = Core, 1'b1 = Agent
-  logic aid_fifo_ready, aid_fifo_valid, aid_fifo_out;
+  logic aid_fifo_ready, aid_fifo_valid;
+  logic [OBI_ID_WIDTH-1:0] aid_fifo_out;
 
   assign core_bus_req = data_req_core && !core_is_mmio;
 
@@ -463,7 +476,7 @@ module cv32e40px_top
       sbr_port_req.a.we              = data_we_core;
       sbr_port_req.a.be              = data_be_core;
       sbr_port_req.a.wdata           = data_wdata_core;
-      sbr_port_req.a.aid             = 1'b0;
+      sbr_port_req.a.aid             = data_aid_core;
       sbr_port_req.a.a_optional.atop = data_atop_core;
     end else begin
       sbr_port_req.req               = tb_obi_req && aid_fifo_ready;
@@ -471,7 +484,7 @@ module cv32e40px_top
       sbr_port_req.a.we              = tb_obi_we;
       sbr_port_req.a.be              = tb_obi_be;
       sbr_port_req.a.wdata           = tb_obi_wdata;
-      sbr_port_req.a.aid             = 1'b1;
+      sbr_port_req.a.aid             = tb_obi_aid;
       sbr_port_req.a.a_optional.atop = tb_obi_atop;
     end
   end
@@ -480,7 +493,7 @@ module cv32e40px_top
   assign tb_obi_gnt   = (arb_sel == 1'b1) && sbr_port_rsp.gnt && aid_fifo_ready;
 
   stream_fifo #(
-      .T           (logic),
+      .T           (logic [OBI_ID_WIDTH-1:0]),
       .DEPTH       (4),
       .FALL_THROUGH(1'b1)
   ) i_aid_fifo (
@@ -497,8 +510,8 @@ module cv32e40px_top
       .data_o    (aid_fifo_out)
   );
 
-  assign obi_rvalid_to_core = sbr_port_rsp.rvalid && aid_fifo_valid && (aid_fifo_out == 1'b0);
-  assign tb_obi_rvalid      = sbr_port_rsp.rvalid && aid_fifo_valid && (aid_fifo_out == 1'b1);
+  assign obi_rvalid_to_core = sbr_port_rsp.rvalid && aid_fifo_valid && (aid_fifo_out == data_aid_core);
+  assign tb_obi_rvalid      = sbr_port_rsp.rvalid && aid_fifo_valid && (aid_fifo_out == tb_obi_aid);
   assign tb_obi_rdata       = sbr_port_rsp.r.rdata;
 
   // final multiplexing towards core (local MMIO vs OBI resolver)
@@ -539,8 +552,7 @@ module cv32e40px_top
       .LrScEnable               (1'b1),
       .RegisterAmo              (1'b0),
       .NumTxns                  (3),
-      .LRSC_ONLY                (1'b1),  // AMO operations handled by core, atop_resolver coverts their memory accesses in LR and SC
-      .CoreAid                  (1'b0)
+      .LRSC_ONLY                (1'b1)  // AMO operations handled by core, atop_resolver coverts their memory accesses in LR and SC
     ) obi_atop_resolver_i (
       .clk_i         (clk_i),
       .rst_ni        (rst_ni),
@@ -549,6 +561,7 @@ module cv32e40px_top
       .sbr_port_rsp_o(sbr_port_rsp),
       .mgr_port_req_o(mgr_port_req),
       .mgr_port_rsp_i(mgr_port_rsp),
+      .core_aid_i    (data_aid_core),
       .rsv_valid_o   (rsv_valid)  // Zawrs: directly connected to core, NOT part of the OBI bus
     );
 

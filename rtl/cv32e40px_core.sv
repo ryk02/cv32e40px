@@ -40,7 +40,8 @@ module cv32e40px_core
     parameter FPU_OTHERS_LAT = 0,  // Floating-Point COMParison/CONVersion lanes pipeline registers number
     parameter ZFINX = 0,  // Float-in-General Purpose registers
     parameter NUM_MHPMCOUNTERS = 1,
-    parameter A_EXTENSION = 1  // RV32A extension (AMO instructions)
+    parameter A_EXTENSION = 1,  // RV32A extension (AMO instructions)
+    parameter OBI_ID_WIDTH = 1  // Width of OBI data_aid_o (to be overwritten by top/wrapper in multi-core systems)
 ) (
     // Clock and Reset
     input logic clk_i,
@@ -64,15 +65,16 @@ module cv32e40px_core
     input  logic [31:0] instr_rdata_i,
 
     // Data memory interface
-    output logic        data_req_o,
-    input  logic        data_gnt_i,
-    input  logic        data_rvalid_i,
-    output logic        data_we_o,
-    output logic [ 3:0] data_be_o,
-    output logic [31:0] data_addr_o,
-    output logic [31:0] data_wdata_o,
-    input  logic [31:0] data_rdata_i,
-    output logic [ 5:0] data_atop_o,  // OBI interface standard for atomic instructions
+    output logic                    data_req_o,
+    input  logic                    data_gnt_i,
+    input  logic                    data_rvalid_i,
+    output logic                    data_we_o,
+    output logic [ 3:0]             data_be_o,
+    output logic [31:0]             data_addr_o,
+    output logic [31:0]             data_wdata_o,
+    input  logic [31:0]             data_rdata_i,
+    output logic [ 5:0]             data_atop_o,  // OBI interface standard for atomic instructions
+    output logic [OBI_ID_WIDTH-1:0] data_aid_o,   // OBI transaction ID driven from hart_id_i
 
     // RV32A Zawrs: flag from external memory controller (obi_atop_resolver) to core's controller
     input  logic        rsv_valid_i,
@@ -408,7 +410,6 @@ module cv32e40px_core
   logic amo_write_phase_ex;  // 1'b1 when in AMO's second cycle (ALU ex + store)
   logic [31:0] amo_wdata_ex; // will exit from the EX-stage, also goes into LSU
   logic amo_load_done;
-
   logic amo_sc_fail;
   // signals for RV32A AMO & LR/SC instructions
   logic amo_insn_dec;          // connects ID stage's (decoder's) output to LSU's input
@@ -427,6 +428,17 @@ module cv32e40px_core
   assign apu_flags_o = apu_flags_ex;
 
   assign x_mem_result_o.dbg = '0;
+
+  // AID assignation:
+  // hart_id_i is considered static, so data_aid_o does not
+  // pass through LSU or obi_interface
+  generate
+    if (OBI_ID_WIDTH <= 32) begin : gen_aid_truncated
+      assign data_aid_o = hart_id_i[OBI_ID_WIDTH-1:0];
+    end else begin : gen_aid_extended
+      assign data_aid_o = {{(OBI_ID_WIDTH-32){1'b0}}, hart_id_i};
+    end
+  endgenerate
 
   //////////////////////////////////////////////////////////////////////////////////////////////
   //   ____ _            _      __  __                                                   _    //

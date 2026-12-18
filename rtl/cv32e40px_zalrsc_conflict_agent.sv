@@ -10,7 +10,9 @@
 module conflict_agent
   import obi_pkg::*;
 #(
-    parameter logic [31:0] DefaultWdata = 32'h0
+    parameter logic [31:0]        DefaultWdata = 32'h0,
+    parameter int unsigned        IdWidth      = 1,
+    parameter logic [IdWidth-1:0] AgentAid     = '1
 ) (
     input  logic        clk_i,
     input  logic        rst_ni,
@@ -45,8 +47,11 @@ module conflict_agent
     output logic [31:0] obi_wdata_o,
     output logic [ 5:0] obi_atop_o,
     input  logic        obi_rvalid_i,
-    input  logic [31:0] obi_rdata_i
+    input  logic [31:0] obi_rdata_i,
+    output logic [IdWidth-1:0] obi_aid_o
 );
+
+  assign obi_aid_o = AgentAid; // static
 
   typedef enum logic [2:0] {
     ST_IDLE,
